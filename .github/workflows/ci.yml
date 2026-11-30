@@ -16,10 +16,13 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-# Same major versions as the Docker images
 env:
+  # Same major versions as the Docker images
   JAVA_VERSION: "21"
   NODE_VERSION: "26"
+  # Image published by the build job; metadata-action turns the name into lowercase
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository }}
 
 jobs:
   test:
@@ -66,3 +69,44 @@ jobs:
           annotate_only: true
           detailed_summary: true
           include_passed: true
+
+  build:
+    name: Build
+    needs: test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    env:
+      # Pull requests only check that the image builds
+      PUBLISH: ${{ github.event_name == 'push' }}
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+
+      # GITHUB_TOKEN only lives for this run: there is no secret to store
+      - name: Log in to the registry
+        if: env.PUBLISH == 'true'
+        uses: docker/login-action@v4
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract Docker metadata
+        id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          tags: |
+            type=raw,value={{branch}}-{{sha}},enable=${{ env.PUBLISH }}
+            type=ref,event=pr
+
+      - name: Build and push Docker image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          push: ${{ env.PUBLISH }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
