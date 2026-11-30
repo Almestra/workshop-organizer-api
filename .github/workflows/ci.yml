@@ -1,0 +1,68 @@
+# Same file, unchanged, in workshop-organizer-api and olympic-tracker.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+# Least privilege: a job that needs to write asks for it itself
+permissions:
+  contents: read
+
+# A new push to a pull request replaces its run in progress; main runs to the end
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# Same major versions as the Docker images
+env:
+  JAVA_VERSION: "21"
+  NODE_VERSION: "26"
+
+jobs:
+  test:
+    name: Test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+
+      # Only the toolchain of the project found here is set up: the marker files
+      # are the ones run-tests.sh relies on
+      - name: Set up Java
+        if: hashFiles('gradlew') != ''
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: gradle
+
+      - name: Set up Node.js
+        if: hashFiles('angular.json') != ''
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      # Installs the npm packages if they are missing, then runs the tests
+      - name: Run the unit tests
+        run: ./run-tests.sh
+
+      - name: Upload test reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results
+          path: test-results/
+
+      - name: Publish test report
+        if: ${{ !cancelled() }}
+        uses: mikepenz/action-junit-report@v6
+        with:
+          report_paths: test-results/*.xml
+          annotate_only: true
+          detailed_summary: true
+          include_passed: true
