@@ -42,3 +42,6 @@ java-generated/
 
 ### Environment ###
 .env
+
+### Test reports ###
+/test-results
