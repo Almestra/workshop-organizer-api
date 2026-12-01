@@ -25,6 +25,34 @@ env:
   IMAGE_NAME: ${{ github.repository }}
 
 jobs:
+  # With a rebase merge, the commits of a pull request land on main with these messages
+  commits:
+    name: Commit messages
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+        with:
+          # All the commits of the pull request, not only the last one
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      # Same rules as .githooks/commit-msg, which can be bypassed
+      - name: Check the commit messages
+        env:
+          # Ignore the package versions that are less than seven days old
+          npm_config_min_release_age: 7
+        run: >-
+          npx --yes @commitlint/cli@21 --default-config --verbose
+          --from ${{ github.event.pull_request.base.sha }}
+          --to ${{ github.event.pull_request.head.sha }}
+
   test:
     name: Test
     runs-on: ubuntu-24.04

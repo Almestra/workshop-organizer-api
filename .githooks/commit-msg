@@ -1,0 +1,16 @@
+#!/bin/sh
+# Checks the commit message before the commit is created (Conventional Commits).
+# To turn it on, once per clone: git config core.hooksPath .githooks
+
+# Same delay as in the CI: ignore the package versions less than seven days old
+export npm_config_min_release_age=7
+
+# Without Node, the commit is not blocked: the CI checks the messages anyway
+if ! command -v npx > /dev/null; then
+  echo "commit-msg: npx not found, message not checked (the CI will do it)" >&2
+  exit 0
+fi
+
+# Same rules as in the CI, on the message that Git is about to use
+# --prefer-offline: once in the npm cache, commitlint is used without asking the registry
+npx --yes --prefer-offline @commitlint/cli@21 --default-config --edit "$1"
