@@ -6,8 +6,11 @@ branches: [main]
 # Convention used to read the commits and to write the changelog
 preset: conventionalcommits
 
-# A commit that changes the image is a patch; the default rules apply to the others
+# The default rules only apply to the commits that match none of these: a breaking change
+# is listed here too, so that a breaking build change stays a major version
 releaseRules:
+  - { breaking: true, release: major }
+  # A commit that changes the image
   - { type: build, release: patch }
 
 # Types shown in the changelog, in this order: the ones that make a release
