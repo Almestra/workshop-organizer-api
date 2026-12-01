@@ -106,6 +106,7 @@ The generated war file can be used with many application servers such as Tomcat,
 
 | Job | Runs on | What it does |
 | --- | --- | --- |
+| Commit messages | pull requests | checks the message of each commit with commitlint |
 | Test | pull requests, `main` | runs `run-tests.sh` and publishes the JUnit reports (artifact and job summary) |
 | Build | pull requests, `main` | builds the Docker image; on `main`, publishes it as `main-<short SHA>` |
 | Release | `main` | works out the next version with semantic-release and publishes it |
@@ -133,7 +134,7 @@ git ls-remote https://github.com/mikepenz/action-junit-report "v6.7.1*"
 
 ## Versions and Releases
 
-Commits follow [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/). Pull requests are merged with "Rebase and merge", so their commits land on `main` as they are. The commits since the last tag decide the next version:
+Commits follow [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/), and the CI checks their messages. To check them before each commit too, turn on the hook, once per clone: `git config core.hooksPath .githooks`. Pull requests are merged with "Rebase and merge", so their commits land on `main` as they are. The commits since the last tag decide the next version:
 
 | Commit | Rule type | Next version |
 | --- | --- | --- |
