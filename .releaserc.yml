@@ -1,0 +1,40 @@
+# Read by semantic-release, in the release job of .github/workflows/ci.yml
+
+# Only main is released
+branches: [main]
+
+# Convention used to read the commits and to write the changelog
+preset: conventionalcommits
+
+# A commit that changes the image is a patch; the default rules apply to the others
+releaseRules:
+  - { type: build, release: patch }
+
+# Types shown in the changelog, in this order: the ones that make a release
+presetConfig:
+  types:
+    - { type: feat, section: Features }
+    - { type: fix, section: Bug Fixes }
+    - { type: perf, section: Performance Improvements }
+    - { type: revert, section: Reverts }
+    - { type: build, section: Build System }
+
+# Run in this order
+plugins:
+  # Works out the next version from the commits since the last tag
+  - "@semantic-release/commit-analyzer"
+  # Writes the release notes from the same commits, then adds them to CHANGELOG.md
+  - "@semantic-release/release-notes-generator"
+  - "@semantic-release/changelog"
+  # Writes the version in build.gradle; once released, gives the tag to the next job
+  - - "@semantic-release/exec"
+    - prepareCmd: sed -i "s/^version = .*/version = '${nextRelease.version}'/" build.gradle
+      successCmd: echo "tag=${nextRelease.gitTag}" >> "$GITHUB_OUTPUT"
+  # Commits these files to main
+  - - "@semantic-release/git"
+    - assets: [CHANGELOG.md, build.gradle]
+      message: "chore(release): ${nextRelease.version} [skip ci]"
+  # Publishes the GitHub release, without comments on issues and pull requests
+  - - "@semantic-release/github"
+    - successCommentCondition: false
+      failCommentCondition: false

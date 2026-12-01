@@ -110,3 +110,86 @@ jobs:
           push: ${{ env.PUBLISH }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+
+  release:
+    name: Release
+    needs: build
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      # To push the release commit and its tag, and to publish the GitHub release
+      contents: write
+    outputs:
+      # For example v1.0.0; empty when there is nothing to release
+      tag: ${{ steps.semantic-release.outputs.tag }}
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+        with:
+          # semantic-release needs all the commits and tags
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      # npx downloads the tools for this run only: nothing is added to the project
+      - name: Run semantic-release
+        id: semantic-release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Ignore the package versions that are less than seven days old
+          npm_config_min_release_age: 7
+        run: >-
+          npx --yes
+          --package semantic-release@25
+          --package @semantic-release/changelog@7
+          --package @semantic-release/exec@7
+          --package @semantic-release/git@11
+          --package conventional-changelog-conventionalcommits@9
+          semantic-release
+
+  # Separate job: it can be re-run alone if it fails, and the npm packages above
+  # never get the right to push an image
+  release-image:
+    name: Release image
+    needs: release
+    if: needs.release.outputs.tag != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      # The release commit, where the version is up to date
+      - name: Check out the release
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.release.outputs.tag }}
+
+      - name: Log in to the registry
+        uses: docker/login-action@v4
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # v1.0.0 becomes the tags 1.0.0 and latest
+      - name: Extract Docker metadata
+        id: meta
+        uses: docker/metadata-action@v6
+        with:
+          # The revision label is the release commit, not the one that started the workflow
+          context: git
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          tags: type=semver,pattern={{version}},value=${{ needs.release.outputs.tag }}
+
+      - name: Build and push Docker image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
